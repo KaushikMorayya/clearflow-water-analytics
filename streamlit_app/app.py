@@ -22,7 +22,7 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-    .block-container { padding-top: 1.5rem; padding-bottom: 2rem; max-width: 1220px; }
+    .block-container { padding-top: 2.8rem; padding-bottom: 2.5rem; max-width: 1220px; }
     .hero-box {
         background: linear-gradient(135deg, #06283D 0%, #1363DF 60%, #47B5FF 100%);
         color: white;
@@ -59,7 +59,7 @@ st.markdown(
 )
 
 # ------------------------------------------------------------------------------
-# 2. CREDENTIALS (STREAMLIT SECRETS WITH PRE-WIRED HOST & WAREHOUSE)
+# 2. CREDENTIALS
 # ------------------------------------------------------------------------------
 DATABRICKS_HOST = st.secrets.get(
     "DATABRICKS_HOST", "https://dbc-2a8f8de8-0126.cloud.databricks.com"
@@ -92,7 +92,7 @@ def run_sql(query: str) -> pd.DataFrame:
 
 
 # ------------------------------------------------------------------------------
-# 3. WATERMARK-KEYED CACHING (0.01s SPEED + ZERO STALE KPI MISMATCH)
+# 3. WATERMARK-KEYED CACHING
 # ------------------------------------------------------------------------------
 def get_latest_batch_id() -> int:
     try:
@@ -199,7 +199,7 @@ if not kpi_df.empty:
 st.markdown("---")
 
 # ------------------------------------------------------------------------------
-# 5. ASK CLEARFLOW ASSISTANT (NON-TECHNICAL AI SUPERVISOR CHAT)
+# 5. ASK CLEARFLOW ASSISTANT
 # ------------------------------------------------------------------------------
 st.subheader("💬 Ask ClearFlow Assistant")
 st.caption("Ask any question in plain English about brand revenue, marketing ROI, bottle profit margins, or delivery speed—no technical knowledge needed.")
@@ -215,7 +215,6 @@ if "supervisor" not in st.session_state:
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
-# One-Click Plain-English Starter Prompts
 starter_cols = st.columns(4)
 starters = [
     "Which marketing campaigns had the best ROI?",
@@ -231,17 +230,45 @@ for idx, label in enumerate(starters):
 user_input = st.chat_input("Ask a question (e.g., 'How is Tata Copper+ performing on marketing ROI?')")
 prompt = selected_starter or user_input
 
+
+def render_result_visuals(rows):
+    if not rows:
+        return
+    df_res = pd.DataFrame(rows)
+    for col in df_res.columns:
+        try:
+            df_res[col] = pd.to_numeric(df_res[col])
+        except (ValueError, TypeError):
+            pass
+
+    st.dataframe(df_res, use_container_width=True, hide_index=True)
+
+    num_cols = df_res.select_dtypes(include="number").columns.tolist()
+    cat_cols = [c for c in df_res.columns if c not in num_cols]
+    if cat_cols and num_cols and len(df_res) > 1:
+        try:
+            fig = px.bar(
+                df_res.head(10),
+                x=cat_cols[0],
+                y=num_cols[0],
+                color=cat_cols[0],
+                title=f"{num_cols[0].replace('_', ' ').title()} by {cat_cols[0].replace('_', ' ').title()}",
+            )
+            fig.update_layout(showlegend=False, height=340, margin=dict(l=10, r=10, t=40, b=10))
+            st.plotly_chart(fig, use_container_width=True)
+        except Exception:
+            pass
+
+
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
         if msg["role"] == "assistant" and msg.get("meta"):
             meta = msg["meta"]
             with st.expander("🔍 How this was verified"):
-                st.markdown(f"**Specialist:** `{meta['agent']}` | **Routing:** `{meta['tier']}`")
-                st.markdown(f"**Scope:** {meta['records_evaluated']}")
-            if meta.get("rows"):
-                df_res = pd.DataFrame(meta["rows"])
-                st.dataframe(df_res, use_container_width=True, hide_index=True)
+                st.markdown(f"**Specialist:** `{meta.get('agent', 'Supervisor')}` | **Routing:** `{meta.get('tier', 'Verified')}`")
+                st.markdown(f"**Scope:** {meta.get('records_evaluated', 'Governed Semantic Layer')}")
+            render_result_visuals(meta.get("rows"))
 
 if prompt:
     st.session_state.messages.append({"role": "user", "content": prompt})
@@ -255,27 +282,10 @@ if prompt:
                 st.markdown(res["summary"])
 
                 with st.expander("🔍 How this was verified"):
-                    st.markdown(f"**Specialist:** `{res['agent']}` | **Routing:** `{res['tier']}`")
-                    st.markdown(f"**Scope:** {res['records_evaluated']}")
+                    st.markdown(f"**Specialist:** `{res.get('agent', 'Supervisor')}` | **Routing:** `{res.get('tier', 'Verified')}`")
+                    st.markdown(f"**Scope:** {res.get('records_evaluated', 'Governed Semantic Layer')}")
 
-                if res.get("rows"):
-                    df_res = pd.DataFrame(res["rows"])
-                    for col in df_res.columns:
-                        df_res[col] = pd.to_numeric(df_res[col], errors="ignore")
-                    st.dataframe(df_res, use_container_width=True, hide_index=True)
-
-                    num_cols = df_res.select_dtypes(include="number").columns.tolist()
-                    cat_cols = [c for c in df_res.columns if c not in num_cols]
-                    if cat_cols and num_cols and len(df_res) > 1:
-                        fig = px.bar(
-                            df_res.head(10),
-                            x=cat_cols[0],
-                            y=num_cols[0],
-                            color=cat_cols[0],
-                            title=f"{num_cols[0].replace('_', ' ').title()} by {cat_cols[0].replace('_', ' ').title()}",
-                        )
-                        fig.update_layout(showlegend=False, height=340, margin=dict(l=10, r=10, t=40, b=10))
-                        st.plotly_chart(fig, use_container_width=True)
+                render_result_visuals(res.get("rows"))
 
                 st.session_state.messages.append(
                     {"role": "assistant", "content": res["summary"], "meta": res}
