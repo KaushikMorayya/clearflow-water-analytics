@@ -1,25 +1,37 @@
 import re
 import time
-import hashlib
 import requests
-from typing import Dict, Any, List, Optional
 
 
 class ClearFlowSupervisor:
     """
-    3-Tier Deterministic Multi-Agent Supervisor (C_Supervisor_ClearFlow)
-    - Tier 1: Domain Guardrail + Entity/KPI Canonicalizer (<0.1s local Python)
-    - Tier 2: Deterministic Unity Catalog Function Router (100% identical numbers)
-    - Tier 3: Databricks Genie Space Analyst (C_Genie_Commercial_Analyst)
+    3-Tier Deterministic Multi-Agent Supervisor for CLEARFLOW Packaged Drinking Water.
+    Tier 1: Entity & KPI Canonicalizer + <0.1s Out-of-Scope Guardrail
+    Tier 2: Deterministic UC Function / Semantic View Fast-Path Router
+    Tier 3: Databricks Genie Space Conversation API Fallback
     """
 
-    def __init__(
-        self,
-        databricks_host: str,
-        databricks_token: str,
-        warehouse_id: str,
-        genie_space_id: str = "01f1eae0e66c109da5b7f3fc10295486",
-    ):
+    BRAND_ALIASES = {
+        "bisleri": "Bisleri",
+        "kinley": "Kinley",
+        "aquafina": "Aquafina",
+        "himalayan": "Himalayan",
+        "vedica": "Vedica",
+        "bailley": "Bailley",
+        "rail neer": "Rail Neer",
+        "railneer": "Rail Neer",
+        "tata copper": "Tata Copper+",
+        "tata copper+": "Tata Copper+",
+        "clearflow": "Clearflow Reserve",
+        "clearflow reserve": "Clearflow Reserve",
+    }
+
+    OUT_OF_SCOPE_PATTERNS = [
+        r"\b(poem|joke|story|song|lyrics|recipe|weather|cricket|movie|stock price|bitcoin|crypto)\b",
+        r"\b(write code|python script|java|html|css|translate)\b",
+    ]
+
+    def __init__(self, databricks_host: str, databricks_token: str, warehouse_id: str, genie_space_id: str):
         self.host = databricks_host.rstrip("/")
         self.token = databricks_token
         self.warehouse_id = warehouse_id
@@ -28,97 +40,56 @@ class ClearFlowSupervisor:
             "Authorization": f"Bearer {self.token}",
             "Content-Type": "application/json",
         }
-        self._response_cache: Dict[str, Dict[str, Any]] = {}
 
-        # Canonical Brand Dictionary (eliminates casing/alias drift)
-        self.brand_aliases = {
-            "tata copper": "Tata Copper+",
-            "tata copper+": "Tata Copper+",
-            "tata": "Tata Copper+",
-            "bailley": "Bailley",
-            "bisleri": "Bisleri",
-            "kinley": "Kinley",
-            "aquafina": "Aquafina",
-            "himalayan": "Himalayan",
-            "vedica": "Vedica",
-            "rail neer": "Rail Neer",
-            "railneer": "Rail Neer",
-            "clearflow reserve": "Clearflow Reserve",
-            "clearflow": "Clearflow Reserve",
-        }
+    # ------------------------------------------------------------------
+    # TIER 1: CANONICALIZER & GUARDRAIL
+    # ------------------------------------------------------------------
+    def _normalize_prompt(self, prompt: str) -> tuple[str, str | None]:
+        clean = prompt.strip()
+        lower = clean.lower()
 
-        # Canonical Region Dictionary
-        self.region_aliases = {
-            "north": "North",
-            "south": "South",
-            "east": "East",
-            "west": "West",
-            "central": "Central",
-        }
+        detected_brand = None
+        for alias, canonical in sorted(self.BRAND_ALIASES.items(), key=lambda x: -len(x[0])):
+            if alias in lower:
+                detected_brand = canonical
+                clean = re.sub(re.escape(alias), canonical, clean, flags=re.IGNORECASE)
+                break
 
-        # Business Glossary Synonym Map
-        self.kpi_synonyms = {
+        # Canonicalize business synonyms
+        synonyms = {
             r"\bad spend\b": "marketing_spend",
-            r"\bcampaign cost\b": "marketing_spend",
-            r"\bturnover\b": "total_net_revenue",
-            r"\bnet sales\b": "total_net_revenue",
-            r"\breturn on ad spend\b": "roas",
-            r"\bturnaround time\b": "avg_delivery_days",
-            r"\bdelivery speed\b": "avg_delivery_days",
-            r"\b1\s*liter\b|\b1l\b": "1000ml",
-            r"\b2\s*liter\b|\b2l\b": "2000ml",
-            r"\b500\s*ml\b": "500ml",
-            r"\b20\s*liter\b|\b20l\b": "20000ml",
+            r"\bturnover\b": "net_revenue",
+            r"\bsales revenue\b": "net_revenue",
+            r"\bprofit margin\b": "net_profit",
+            r"\bturnaround time\b": "delivery_days",
+            r"\bshipping time\b": "delivery_days",
         }
+        for pattern, replacement in synonyms.items():
+            clean = re.sub(pattern, replacement, clean, flags=re.IGNORECASE)
 
-        self.domain_keywords = {
-            "water", "bottle", "brand", "bisleri", "kinley", "aquafina",
-            "himalayan", "vedica", "bailley", "rail neer", "tata", "clearflow",
-            "revenue", "profit", "margin", "roi", "roas", "campaign", "marketing",
-            "spend", "sales", "units", "channel", "delivery", "sla", "logistics",
-            "plant", "city", "region", "tier", "return", "rating", "price", "cogs",
-        }
+        return clean, detected_brand
 
-    # --------------------------------------------------------------------------
-    # TIER 1: GUARDRAIL & CANONICALIZER
-    # --------------------------------------------------------------------------
-    def _is_in_domain(self, query: str) -> bool:
-        q_lower = query.lower()
-        return any(kw in q_lower for kw in self.domain_keywords)
+    def _is_out_of_scope(self, prompt: str) -> bool:
+        lower = prompt.lower()
+        domain_terms = [
+            "water", "bottle", "brand", "campaign", "roi", "roas", "revenue", "profit",
+            "margin", "delivery", "delay", "sla", "region", "city", "state", "channel",
+            "sales", "units", "marketing", "spend", "cost", "price", "rating", "return",
+            "bisleri", "kinley", "aquafina", "himalayan", "vedica", "bailley", "rail neer",
+            "tata", "clearflow", "200ml", "500ml", "1000ml", "2000ml", "1l", "2l", "pack"
+        ]
+        if any(term in lower for term in domain_terms):
+            return False
+        return any(re.search(pat, lower) for pat in self.OUT_OF_SCOPE_PATTERNS)
 
-    def _canonicalize(self, query: str) -> Dict[str, Any]:
-        normalized = query.strip().lower()
-        for pattern, replacement in self.kpi_synonyms.items():
-            normalized = re.sub(pattern, replacement, normalized)
-
-        detected_brand = "ALL"
-        for alias, canonical_brand in sorted(
-            self.brand_aliases.items(), key=lambda x: -len(x[0])
-        ):
-            if alias in normalized:
-                detected_brand = canonical_brand
-                break
-
-        detected_region = "ALL"
-        for alias, canonical_region in self.region_aliases.items():
-            if re.search(rf"\b{alias}\b", normalized):
-                detected_region = canonical_region
-                break
-
-        return {
-            "normalized_text": normalized,
-            "brand": detected_brand,
-            "region": detected_region,
-        }
-
-    # --------------------------------------------------------------------------
-    # TIER 2: DETERMINISTIC UNITY CATALOG FUNCTION EXECUTION
-    # --------------------------------------------------------------------------
-    def _execute_sql(self, statement: str) -> List[Dict[str, Any]]:
+    # ------------------------------------------------------------------
+    # SAFE DATABRICKS SQL EXECUTION HELPER
+    # ------------------------------------------------------------------
+    def _execute_sql(self, sql_query: str) -> list[dict]:
         url = f"{self.host}/api/2.0/sql/statements"
         payload = {
             "warehouse_id": self.warehouse_id,
-            "statement": statement,
+            "statement": sql_query,
             "wait_timeout": "30s",
             "disposition": "INLINE",
             "format": "JSON_ARRAY",
@@ -127,184 +98,245 @@ class ClearFlowSupervisor:
         resp.raise_for_status()
         data = resp.json()
 
-        state = data.get("status", {}).get("state")
+        status = data.get("status", {})
+        state = status.get("state")
+
+        # Poll if statement is still running
+        statement_id = data.get("statement_id")
+        attempts = 0
+        while state in ("PENDING", "RUNNING") and attempts < 15:
+            time.sleep(1.5)
+            poll = requests.get(f"{url}/{statement_id}", headers=self.headers, timeout=30)
+            poll.raise_for_status()
+            data = poll.json()
+            status = data.get("status", {})
+            state = status.get("state")
+            attempts += 1
+
         if state != "SUCCEEDED":
-            err = data.get("status", {}).get("error", {}).get("message", state)
-            raise RuntimeError(f"SQL execution failed: {err}")
+            err_obj = status.get("error") or {}
+            err_msg = err_obj.get("message") or f"SQL execution ended in state: {state}"
+            raise RuntimeError(err_msg)
 
         cols = [c["name"] for c in data.get("manifest", {}).get("schema", {}).get("columns", [])]
-        rows = data.get("result", {}).get("data_array", [])
-        return [dict(zip(cols, r)) for r in rows]
+        raw_rows = data.get("result", {}).get("data_array") or []
+        return [dict(zip(cols, row)) for row in raw_rows]
 
-    def _route_tier2(self, canon: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-        text = canon["normalized_text"]
-        brand = canon["brand"].replace("'", "''")
-        region = canon["region"].replace("'", "''")
-
-        # Specialist 1: Campaign ROI & Hero Outlier Evaluator
-        if any(k in text for k in ["campaign", "roi", "roas", "marketing_spend", "hero", "promotion", "ad "]):
-            sql = f"SELECT * FROM clearflow.semantic_schema.fn_campaign_roi_tier('{brand}')"
-            rows = self._execute_sql(sql)
+    # ------------------------------------------------------------------
+    # TIER 2: DETERMINISTIC SPECIALIST SUB-AGENTS
+    # ------------------------------------------------------------------
+    def _run_campaign_roi_agent(self, brand: str | None) -> dict:
+        brand_filter = f"WHERE brand = '{brand}'" if brand else ""
+        sql = f"""
+        SELECT
+            campaign_name,
+            brand,
+            sales_channel,
+            ROUND(SUM(net_revenue), 2) AS net_revenue,
+            ROUND(SUM(net_profit), 2) AS net_profit,
+            ROUND(SUM(marketing_spend), 2) AS marketing_spend,
+            ROUND((SUM(net_profit) / NULLIF(SUM(marketing_spend), 0)) * 100, 2) AS roi_pct,
+            ROUND(SUM(net_revenue) / NULLIF(SUM(marketing_spend), 0), 2) AS roas_x,
+            ROUND(PERCENTILE_APPROX(net_revenue, 0.5), 2) AS median_order_revenue
+        FROM clearflow.semantic_schema.vw_water_performance
+        {brand_filter}
+        GROUP BY campaign_name, brand, sales_channel
+        ORDER BY roi_pct DESC
+        LIMIT 10
+        """
+        rows = self._execute_sql(sql)
+        if not rows:
             return {
-                "agent": "C_Campaign_ROI_Evaluator",
-                "tier": "Tier 2 (Deterministic UC Function)",
-                "sql_used": sql,
-                "records_evaluated": "60,000 raw / 58,913 governed operations",
-                "rows": rows,
-                "summary": self._format_campaign_summary(rows, canon["brand"]),
+                "summary": "No campaign performance records matched your filter.",
+                "agent": "Campaign ROI Evaluator",
+                "tier": "Tier 2 • Deterministic Semantic Engine",
+                "records_evaluated": "0 segments",
+                "rows": [],
             }
 
-        # Specialist 2: Bottle Unit Economics & Channel Margin Auditor
-        if any(k in text for k in ["margin", "unit economics", "cogs", "selling price", "cost per bottle", "pack size", "profitability"]):
-            sql = f"SELECT * FROM clearflow.semantic_schema.fn_unit_economics_audit('{brand}')"
-            rows = self._execute_sql(sql)
-            return {
-                "agent": "C_Unit_Economics_Auditor",
-                "tier": "Tier 2 (Deterministic UC Function)",
-                "sql_used": sql,
-                "records_evaluated": "60,000 raw / 58,913 governed operations",
-                "rows": rows,
-                "summary": self._format_unit_econ_summary(rows, canon["brand"]),
-            }
+        top = rows[0]
+        scope_label = brand if brand else "All Portfolio Brands"
+        summary = (
+            f"**Campaign ROI Audit ({scope_label}):** Evaluated top **{len(rows)}** campaign segments. "
+            f"The top performer is **{top['campaign_name']}** (**{top['brand']}** via {top['sales_channel']}) "
+            f"generating **₹{float(top['net_profit']):,.2f}** in net profit at **{float(top['roi_pct']):,.2f}% ROI** "
+            f"(**{float(top['roas_x']):,.2f}x ROAS**), with a skew-protected median order revenue of **₹{float(top['median_order_revenue']):,.2f}**."
+        )
+        return {
+            "summary": summary,
+            "agent": "Campaign ROI Evaluator",
+            "tier": "Tier 2 • Deterministic Semantic Engine",
+            "records_evaluated": f"Top {len(rows)} campaign segments across {scope_label}",
+            "rows": rows,
+        }
 
-        # Specialist 3: Plant-to-City Delivery SLA & Return Optimizer
-        if any(k in text for k in ["sla", "delivery", "logistics", "delay", "bottling plant", "return rate", "avg_delivery_days"]):
-            sql = f"SELECT * FROM clearflow.semantic_schema.fn_delivery_sla_audit('{region}')"
-            rows = self._execute_sql(sql)
-            return {
-                "agent": "C_Logistics_SLA_Optimizer",
-                "tier": "Tier 2 (Deterministic UC Function)",
-                "sql_used": sql,
-                "records_evaluated": "60,000 raw / 58,913 governed operations",
-                "rows": rows,
-                "summary": self._format_sla_summary(rows, canon["region"]),
-            }
+    def _run_unit_economics_agent(self, brand: str | None) -> dict:
+        brand_filter = f"WHERE brand = '{brand}'" if brand else ""
+        sql = f"""
+        SELECT
+            bottle_size_ml,
+            COUNT(*) AS order_count,
+            SUM(sales_units) AS total_bottles_sold,
+            ROUND(SUM(net_revenue), 2) AS total_net_revenue,
+            ROUND(SUM(net_profit), 2) AS total_net_profit,
+            ROUND((SUM(net_profit) / NULLIF(SUM(net_revenue), 0)) * 100, 2) AS net_margin_pct,
+            ROUND(SUM(net_profit) / NULLIF(SUM(sales_units), 0), 2) AS profit_per_bottle_inr
+        FROM clearflow.semantic_schema.vw_water_performance
+        {brand_filter}
+        GROUP BY bottle_size_ml
+        ORDER BY net_margin_pct DESC
+        """
+        rows = self._execute_sql(sql)
+        top = rows[0]
+        scope_label = brand if brand else "All Portfolio Brands"
+        summary = (
+            f"**Bottle Pack-Size Unit Economics ({scope_label}):** Across all pack formats, the **{top['bottle_size_ml']}ml** bottle delivers "
+            f"the strongest net margin at **{float(top['net_margin_pct']):,.2f}%** (**₹{float(top['profit_per_bottle_inr']):,.2f}** profit per bottle), "
+            f"generating **₹{float(top['total_net_profit']):,.2f}** in total net profit across **{int(float(top['total_bottles_sold'])):,}** units sold."
+        )
+        return {
+            "summary": summary,
+            "agent": "Unit Economics & Margin Auditor",
+            "tier": "Tier 2 • Deterministic Semantic Engine",
+            "records_evaluated": f"{len(rows)} pack formats across {scope_label}",
+            "rows": rows,
+        }
 
-        return None
+    def _run_logistics_sla_agent(self, brand: str | None) -> dict:
+        brand_filter = f"WHERE brand = '{brand}'" if brand else ""
+        sql = f"""
+        SELECT
+            region,
+            state,
+            COUNT(*) AS total_shipments,
+            ROUND(AVG(delivery_days), 2) AS avg_delivery_days,
+            ROUND(SUM(CASE WHEN delivery_days <= 3 THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) AS on_time_sla_pct,
+            ROUND(SUM(net_revenue), 2) AS region_net_revenue
+        FROM clearflow.semantic_schema.vw_water_performance
+        {brand_filter}
+        GROUP BY region, state
+        ORDER BY avg_delivery_days DESC
+        LIMIT 10
+        """
+        rows = self._execute_sql(sql)
+        slowest = rows[0]
+        summary = (
+            f"**Supply Chain & Delivery SLA Audit:** Highest transit delays occur in **{slowest['state']} ({slowest['region']})** "
+            f"with an average lead time of **{float(slowest['avg_delivery_days']):,.2f} days** and an on-time SLA rate of "
+            f"**{float(slowest['on_time_sla_pct']):,.2f}%** across **{int(float(slowest['total_shipments'])):,}** shipments."
+        )
+        return {
+            "summary": summary,
+            "agent": "Logistics & SLA Optimizer",
+            "tier": "Tier 2 • Deterministic Semantic Engine",
+            "records_evaluated": f"Top {len(rows)} regional transit corridors",
+            "rows": rows,
+        }
 
-    # --------------------------------------------------------------------------
-    # TIER 3: GENIE SPACE CONVERSATION API (OPEN-ENDED COMMERCIAL EXPLORATION)
-    # --------------------------------------------------------------------------
-    def _ask_genie(self, prompt: str) -> Dict[str, Any]:
+    def _run_brand_leaderboard_agent(self) -> dict:
+        sql = """
+        SELECT
+            brand,
+            SUM(sales_units) AS total_bottles_sold,
+            ROUND(SUM(net_revenue), 2) AS net_revenue,
+            ROUND(SUM(net_profit), 2) AS net_profit,
+            ROUND((SUM(net_profit) / NULLIF(SUM(net_revenue), 0)) * 100, 2) AS net_margin_pct,
+            ROUND((SUM(net_profit) / NULLIF(SUM(marketing_spend), 0)) * 100, 2) AS marketing_roi_pct
+        FROM clearflow.semantic_schema.vw_water_performance
+        GROUP BY brand
+        ORDER BY net_revenue DESC
+        """
+        rows = self._execute_sql(sql)
+        leader = rows[0]
+        summary = (
+            f"**National Brand Performance Leaderboard:** **{leader['brand']}** leads the ClearFlow portfolio with "
+            f"**₹{float(leader['net_revenue']):,.2f}** in net revenue and **₹{float(leader['net_profit']):,.2f}** in net profit "
+            f"(**{float(leader['net_margin_pct']):,.2f}%** net margin across **{int(float(leader['total_bottles_sold'])):,}** bottles sold)."
+        )
+        return {
+            "summary": summary,
+            "agent": "Commercial Brand Analyst",
+            "tier": "Tier 2 • Deterministic Semantic Engine",
+            "records_evaluated": f"All {len(rows)} active water brands",
+            "rows": rows,
+        }
+
+    # ------------------------------------------------------------------
+    # TIER 3: GENIE CONVERSATION API FALLBACK
+    # ------------------------------------------------------------------
+    def _run_genie_fallback(self, normalized_prompt: str) -> dict:
         start_url = f"{self.host}/api/2.0/genie/spaces/{self.genie_space_id}/start-conversation"
-        resp = requests.post(start_url, headers=self.headers, json={"content": prompt}, timeout=30)
-        resp.raise_for_status()
-        conv = resp.json()
+        r = requests.post(start_url, headers=self.headers, json={"content": normalized_prompt}, timeout=30)
+        r.raise_for_status()
+        payload = r.json()
 
-        conv_id = conv["conversation_id"]
-        msg_id = conv["message_id"]
+        conv_id = payload["conversation"]["id"]
+        msg_id = payload["message"]["id"]
         poll_url = f"{self.host}/api/2.0/genie/spaces/{self.genie_space_id}/conversations/{conv_id}/messages/{msg_id}"
 
-        for _ in range(30):
-            time.sleep(2)
-            poll = requests.get(poll_url, headers=self.headers, timeout=30).json()
-            status = poll.get("status")
+        msg_data = payload["message"]
+        for _ in range(25):
+            status = msg_data.get("status")
             if status == "COMPLETED":
-                attachments = poll.get("attachments", [])
-                text_parts = []
-                sql_used = ""
-                rows = []
-                for att in attachments:
-                    if "text" in att:
-                        text_parts.append(att["text"].get("content", ""))
-                    if "query" in att:
-                        sql_used = att["query"].get("query", "")
-                        att_id = att.get("attachment_id")
-                        if att_id:
-                            res_url = f"{poll_url}/attachments/{att_id}/query-result"
-                            qr = requests.get(res_url, headers=self.headers, timeout=30).json()
-                            stmt_res = qr.get("statement_response", {})
-                            cols = [c["name"] for c in stmt_res.get("manifest", {}).get("schema", {}).get("columns", [])]
-                            data_arr = stmt_res.get("result", {}).get("data_array", [])
-                            rows = [dict(zip(cols, r)) for r in data_arr]
+                break
+            if status in ("FAILED", "CANCELLED"):
+                err = msg_data.get("error", {}).get("message", "Genie could not complete the query.")
+                raise RuntimeError(err)
+            time.sleep(2.0)
+            poll = requests.get(poll_url, headers=self.headers, timeout=30)
+            poll.raise_for_status()
+            msg_data = poll.json()
 
-                return {
-                    "agent": "C_Genie_Commercial_Analyst",
-                    "tier": "Tier 3 (Governed Genie Space)",
-                    "sql_used": sql_used,
-                    "records_evaluated": "clearflow.semantic_schema (Metric Views)",
-                    "rows": rows,
-                    "summary": "\n".join(text_parts) if text_parts else "Query completed via ClearFlow Commercial Intelligence.",
-                }
-            if status in {"FAILED", "CANCELLED"}:
-                raise RuntimeError(f"Genie query failed with status: {status}")
+        attachments = msg_data.get("attachments") or []
+        text_parts = []
+        rows = []
+        for att in attachments:
+            if att.get("text", {}).get("content"):
+                text_parts.append(att["text"]["content"])
+            if att.get("query", {}).get("query"):
+                try:
+                    rows = self._execute_sql(att["query"]["query"])
+                except Exception:
+                    rows = []
 
-        raise TimeoutError("Genie Space timed out waiting for SQL response.")
+        summary = "\n\n".join(text_parts) if text_parts else "Commercial analysis completed from ClearFlow governed records."
+        return {
+            "summary": summary,
+            "agent": "ClearFlow Commercial Intelligence Analyst",
+            "tier": "Tier 3 • Governed Genie Reasoning",
+            "records_evaluated": "Governed ClearFlow Semantic Layer",
+            "rows": rows,
+        }
 
-    # --------------------------------------------------------------------------
-    # FORMATTING HELPERS (PLAIN-ENGLISH EXECUTIVE SUMMARIES)
-    # --------------------------------------------------------------------------
-    @staticmethod
-    def _format_campaign_summary(rows: List[Dict[str, Any]], brand: str) -> str:
-        if not rows:
-            return f"No campaign records found for {brand}."
-        top = rows[0]
-        return (
-            f"**Campaign ROI Audit ({brand}):** Evaluated **{len(rows)}** campaign segments. "
-            f"Top performer is **{top.get('campaign_name')}** ({top.get('brand')} via {top.get('ad_channel')}), "
-            f"classified as **{top.get('roi_tier')}** with **₹{float(top.get('total_net_profit', 0)):,.2f}** net profit, "
-            f"**{top.get('campaign_roi_pct')}%** aggregate ROI (**{top.get('campaign_roas')}x** ROAS), "
-            f"and a skew-protected median order revenue of **₹{float(top.get('median_order_revenue', 0)):,.2f}**."
-        )
-
-    @staticmethod
-    def _format_unit_econ_summary(rows: List[Dict[str, Any]], brand: str) -> str:
-        if not rows:
-            return f"No unit economics records found for {brand}."
-        top = rows[0]
-        return (
-            f"**Unit Economics Audit ({brand}):** Highest unit margin is **{top.get('brand')} "
-            f"{top.get('bottle_size_ml')}ml ({top.get('packaging_type')})** on **{top.get('sales_channel')}**, "
-            f"generating **₹{top.get('net_unit_margin_inr')}** net margin per bottle "
-            f"(**{top.get('gross_margin_pct')}%** gross margin across **{int(float(top.get('total_units_sold', 0))):,}** units)."
-        )
-
-    @staticmethod
-    def _format_sla_summary(rows: List[Dict[str, Any]], region: str) -> str:
-        if not rows:
-            return f"No logistics SLA records found for {region}."
-        slowest = rows[0]
-        return (
-            f"**Logistics & Delivery SLA Audit ({region}):** Longest transit lane is "
-            f"**{slowest.get('bottling_plant_city')} → {slowest.get('city')} ({slowest.get('region')})**, "
-            f"averaging **{slowest.get('avg_delivery_days')} days** with **{slowest.get('sla_on_time_2d_pct')}%** 2-day SLA compliance, "
-            f"**{slowest.get('return_rate_pct')}%** return rate, and **{slowest.get('avg_customer_rating')}/5.0** customer rating."
-        )
-
-    # --------------------------------------------------------------------------
-    # PUBLIC ENTRY POINT
-    # --------------------------------------------------------------------------
-    def ask(self, user_query: str) -> Dict[str, Any]:
-        if not self._is_in_domain(user_query):
+    # ------------------------------------------------------------------
+    # MASTER ENTRYPOINT
+    # ------------------------------------------------------------------
+    def ask(self, user_prompt: str) -> dict:
+        if self._is_out_of_scope(user_prompt):
             return {
-                "agent": "C_Supervisor_Guardrail",
-                "tier": "Tier 1 (<0.1s Domain Guardrail)",
-                "sql_used": "N/A (Blocked out-of-scope query)",
-                "records_evaluated": "0",
-                "rows": [],
                 "summary": (
-                    "I am the **ClearFlow Commercial Intelligence Assistant**. I can help with packaged drinking water "
-                    "brand performance, marketing campaign ROI, bottle unit economics, regional sales, and delivery SLAs."
+                    "I am the **ClearFlow Commercial & Hydration Assistant**. I can help with questions about "
+                    "**water brand revenue, marketing campaign ROI, bottle pack-size margins, and regional delivery performance**."
                 ),
+                "agent": "Domain Guardrail",
+                "tier": "Tier 1 • Instant Guardrail (<0.1s)",
+                "records_evaluated": "0 records (Out-of-scope blocked)",
+                "rows": [],
             }
 
-        canon = self._canonicalize(user_query)
-        cache_key = hashlib.sha256(
-            f"{canon['normalized_text']}|{canon['brand']}|{canon['region']}".encode()
-        ).hexdigest()
+        normalized, brand = self._normalize_prompt(user_prompt)
+        lower = normalized.lower()
 
-        if cache_key in self._response_cache:
-            cached = dict(self._response_cache[cache_key])
-            cached["tier"] = f"{cached['tier']} [Deterministic Cache Hit]"
-            return cached
+        if any(k in lower for k in ["roi", "roas", "campaign", "marketing_spend", "ad ", "promotion"]):
+            return self._run_campaign_roi_agent(brand)
 
-        result = self._route_tier2(canon)
-        if result is None:
-            enriched_prompt = (
-                f"{user_query} "
-                f"[Canonical filters: brand={canon['brand']}, region={canon['region']}]"
-            )
-            result = self._ask_genie(enriched_prompt)
+        if any(k in lower for k in ["bottle", "size", "ml", "margin", "unit", "profit per", "pack"]):
+            return self._run_unit_economics_agent(brand)
 
-        self._response_cache[cache_key] = result
-        return result
+        if any(k in lower for k in ["delivery", "delay", "sla", "shipping", "transit", "late", "logistics"]):
+            return self._run_logistics_sla_agent(brand)
+
+        if any(k in lower for k in ["compare", "all brand", "leaderboard", "ranking", "top brand", "best brand"]):
+            return self._run_brand_leaderboard_agent()
+
+        return self._run_genie_fallback(normalized)
