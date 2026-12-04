@@ -1,13 +1,16 @@
 import re
+import json
 import time
 import hashlib
+import difflib
 import requests
 
 
 class ClearFlowSupervisor:
     """
-    C_Supervisor_ClearFlow: Master Multi-Agent Supervisor for CLEARFLOW.
-    Routes between 3 physical Databricks Genie Sub-Agents + 3 deterministic UC Functions:
+    C_Supervisor_ClearFlow: Semantic LLM-Routed Multi-Agent Supervisor for CLEARFLOW.
+    Uses Databricks Foundation Model intent classification (with fuzzy fallback) to route
+    across 3 physical Genie Sub-Agents + 3 deterministic Unity Catalog Functions:
       - Sub-Agent 1: ClearFlow_Campaign_ROI_Agent (01f1eae0e66c109da5b7f3fc10295486)
       - Sub-Agent 2: ClearFlow_Unit_Economics_Agent (01f1efbcde1213da851f1f246256df3c)
       - Sub-Agent 3: ClearFlow_Logistics_SLA_Agent (01f1efbd4b561a92916bbfac236131ac)
@@ -52,11 +55,6 @@ class ClearFlowSupervisor:
         "central": "Central",
     }
 
-    OUT_OF_SCOPE_PATTERNS = [
-        r"\b(poem|joke|story|song|lyrics|recipe|weather|cricket|movie|stock price|bitcoin|crypto)\b",
-        r"\b(write code|python script|java|html|css|translate)\b",
-    ]
-
     def __init__(
         self,
         databricks_host: str,
@@ -81,17 +79,62 @@ class ClearFlowSupervisor:
         self._cache: dict[str, dict] = {}
 
     # ------------------------------------------------------------------
-    # TIER 1: CANONICALIZER, DOMAIN CLASSIFIER & GUARDRAIL
+    # TIER 1: SEMANTIC LLM INTENT ROUTER + FUZZY FALLBACK
     # ------------------------------------------------------------------
-    def _normalize_prompt(self, prompt: str) -> tuple[str, str | None, str | None]:
-        clean = prompt.strip()
-        lower = clean.lower()
+    def _fuzzy_has_word(self, words: list[str], targets: list[str], cutoff: float = 0.78) -> bool:
+        for w in words:
+            if difflib.get_close_matches(w, targets, n=1, cutoff=cutoff):
+                return True
+        return False
+
+    def _classify_intent_semantic(self, user_prompt: str) -> dict:
+        """
+        Uses Databricks Foundation Model (temperature=0) to classify natural language,
+        typos, and business intent into structured JSON routing.
+        """
+        system_prompt = (
+            "You are the intent router for CLEARFLOW, a packaged drinking water analytics system in India "
+            "(brands: Bisleri, Kinley, Aquafina, Himalayan, Vedica, Bailley, Rail Neer, Tata Copper+, Clearflow Reserve). "
+            "Classify the user's message into EXACTLY ONE intent:\n"
+            "- 'campaign': marketing campaigns, ads, ROI, ROAS, ad spend, promotions, which campaigns to stop/continue/scale.\n"
+            "- 'unit_econ': product revenue, profit, margins, bottle pack sizes (200ml-20L), COGS, pricing, sales channels, brand comparisons.\n"
+            "- 'logistics': delivery time, shipping delays, SLA, bottling plants, returns, customer ratings, regional supply chain.\n"
+            "- 'out_of_scope': anything unrelated to packaged water business data (e.g., room colors, jokes, weather, general trivia, coding).\n"
+            "Respond ONLY with valid JSON: "
+            '{"intent": "campaign|unit_econ|logistics|out_of_scope", "brand": "Exact Brand or null", '
+            '"region": "North|South|East|West|Central or null"}'
+        )
+
+        for model_name in ["databricks-meta-llama-3-3-70b-instruct", "databricks-gpt-oss-120b"]:
+            try:
+                url = f"{self.host}/serving-endpoints/{model_name}/invocations"
+                payload = {
+                    "messages": [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_prompt},
+                    ],
+                    "temperature": 0.0,
+                    "max_tokens": 120,
+                }
+                resp = requests.post(url, headers=self.headers, json=payload, timeout=10)
+                if resp.status_code == 200:
+                    raw = resp.json()["choices"][0]["message"]["content"].strip()
+                    match = re.search(r"\{.*\}", raw, re.DOTALL)
+                    if match:
+                        parsed = json.loads(match.group(0))
+                        if parsed.get("intent") in {"campaign", "unit_econ", "logistics", "out_of_scope"}:
+                            return parsed
+            except Exception:
+                continue
+
+        # Deterministic Fuzzy Fallback if Foundation Model endpoint is unavailable
+        lower = user_prompt.lower()
+        tokens = re.findall(r"[a-z0-9+]+", lower)
 
         detected_brand = None
         for alias, canonical in sorted(self.BRAND_ALIASES.items(), key=lambda x: -len(x[0])):
             if alias in lower:
                 detected_brand = canonical
-                clean = re.sub(re.escape(alias), canonical, clean, flags=re.IGNORECASE)
                 break
 
         detected_region = None
@@ -100,45 +143,21 @@ class ClearFlowSupervisor:
                 detected_region = canonical
                 break
 
-        synonyms = {
-            r"\bad spend\b": "marketing_spend",
-            r"\bcampaign cost\b": "marketing_spend",
-            r"\bturnover\b": "net_revenue",
-            r"\bsales revenue\b": "net_revenue",
-            r"\bprofit margin\b": "net_profit",
-            r"\bturnaround time\b": "delivery_days",
-            r"\bshipping time\b": "delivery_days",
-            r"\b1\s*liter\b|\b1l\b": "1000ml",
-            r"\b2\s*liter\b|\b2l\b": "2000ml",
-            r"\b20\s*liter\b|\b20l\b": "20000ml",
-        }
-        for pattern, replacement in synonyms.items():
-            clean = re.sub(pattern, replacement, clean, flags=re.IGNORECASE)
+        if self._fuzzy_has_word(tokens, ["campaign", "marketing", "promotion", "roi", "roas", "advert", "spend"]):
+            return {"intent": "campaign", "brand": detected_brand, "region": detected_region}
 
-        return clean, detected_brand, detected_region
+        if self._fuzzy_has_word(tokens, ["delivery", "logistics", "shipping", "transit", "delay", "sla", "plant", "return"]):
+            return {"intent": "logistics", "brand": detected_brand, "region": detected_region}
 
-    def _classify_domain(self, lower_prompt: str) -> str:
-        if any(k in lower_prompt for k in ["roi", "roas", "campaign", "marketing_spend", "ad ", "promotion", "hero", "ipl"]):
-            return "campaign"
-        if any(k in lower_prompt for k in ["delivery", "delay", "sla", "shipping", "transit", "late", "logistics", "return", "plant"]):
-            return "logistics"
-        return "unit_econ"
+        if detected_brand or detected_region or self._fuzzy_has_word(
+            tokens, ["water", "bottle", "brand", "revenue", "profit", "margin", "sales", "price", "channel", "pack", "units"]
+        ):
+            return {"intent": "unit_econ", "brand": detected_brand, "region": detected_region}
 
-    def _is_out_of_scope(self, prompt: str) -> bool:
-        lower = prompt.lower()
-        domain_terms = [
-            "water", "bottle", "brand", "campaign", "roi", "roas", "revenue", "profit",
-            "margin", "delivery", "delay", "sla", "region", "city", "state", "channel",
-            "sales", "units", "marketing", "spend", "cost", "price", "rating", "return",
-            "bisleri", "kinley", "aquafina", "himalayan", "vedica", "bailley", "rail neer",
-            "tata", "clearflow", "200ml", "500ml", "1000ml", "2000ml", "20000ml", "pack"
-        ]
-        if any(term in lower for term in domain_terms):
-            return False
-        return any(re.search(pat, lower) for pat in self.OUT_OF_SCOPE_PATTERNS)
+        return {"intent": "out_of_scope", "brand": None, "region": None}
 
     # ------------------------------------------------------------------
-    # SAFE DATABRICKS SQL EXECUTION HELPER (WITH POLLING)
+    # SAFE DATABRICKS SQL EXECUTION HELPER
     # ------------------------------------------------------------------
     def _execute_sql(self, sql_query: str) -> list[dict]:
         url = f"{self.host}/api/2.0/sql/statements"
@@ -179,7 +198,7 @@ class ClearFlowSupervisor:
     # ------------------------------------------------------------------
     def _run_campaign_roi_agent(self, brand: str | None) -> dict:
         safe_brand = (brand or "ALL").replace("'", "''")
-        sql = f"SELECT * FROM clearflow.semantic_schema.fn_campaign_roi_tier('{safe_brand}') LIMIT 12"
+        sql = f"SELECT * FROM clearflow.semantic_schema.fn_campaign_roi_tier('{safe_brand}') LIMIT 15"
         rows = self._execute_sql(sql)
         if not rows:
             return {
@@ -192,12 +211,23 @@ class ClearFlowSupervisor:
             }
 
         top = rows[0]
+        weak = [r for r in rows if float(r.get("total_net_profit") or 0) < 0 or "Loss" in str(r.get("roi_tier"))]
         scope_label = brand if brand else "All Portfolio Brands"
+
+        weak_note = ""
+        if weak:
+            worst = weak[-1]
+            weak_note = (
+                f"\n\n**Action Recommendation (Campaigns to Pause / Restructure):** **{len(weak)}** campaign segment(s) are unprofitable—"
+                f"most notably **{worst['campaign_name']}** (**{worst['brand']}** via {worst['ad_channel']}, **{worst['roi_tier']}**) "
+                f"with **₹{float(worst['total_net_profit']):,.2f}** net loss (**{float(worst['campaign_roi_pct'] or 0):,.2f}% ROI**)."
+            )
+
         summary = (
-            f"**Campaign ROI Audit ({scope_label}):** Routed to **ClearFlow_Campaign_ROI_Agent**. "
+            f"**Campaign ROI & Portfolio Audit ({scope_label}):** Routed to **ClearFlow_Campaign_ROI_Agent**. "
             f"Top performer is **{top['campaign_name']}** (**{top['brand']}** via {top['ad_channel']}, **{top['roi_tier']}**) "
-            f"generating **₹{float(top['total_net_profit']):,.2f}** net profit at **{float(top['campaign_roi_pct']):,.2f}% ROI** "
-            f"(**{float(top['campaign_roas']):,.2f}x ROAS**), with median order revenue of **₹{float(top['median_order_revenue']):,.2f}**."
+            f"generating **₹{float(top['total_net_profit']):,.2f}** net profit at **{float(top['campaign_roi_pct'] or 0):,.2f}% ROI** "
+            f"(**{float(top['campaign_roas'] or 0):,.2f}x ROAS**).{weak_note}"
         )
         return {
             "summary": summary,
@@ -282,13 +312,13 @@ class ClearFlowSupervisor:
     # ------------------------------------------------------------------
     # TIER 3: SPECIALIZED GENIE SUB-AGENT CONVERSATION API ROUTER
     # ------------------------------------------------------------------
-    def _run_genie_sub_agent(self, normalized_prompt: str, domain_key: str) -> dict:
+    def _run_genie_sub_agent(self, user_prompt: str, domain_key: str) -> dict:
         sub_agent = self.SUB_AGENT_SPACES[domain_key]
         space_id = sub_agent["space_id"]
         agent_name = sub_agent["name"]
 
         start_url = f"{self.host}/api/2.0/genie/spaces/{space_id}/start-conversation"
-        r = requests.post(start_url, headers=self.headers, json={"content": normalized_prompt}, timeout=30)
+        r = requests.post(start_url, headers=self.headers, json={"content": user_prompt}, timeout=30)
         r.raise_for_status()
         payload = r.json()
 
@@ -339,39 +369,42 @@ class ClearFlowSupervisor:
     # MASTER ENTRYPOINT (SINGLE SUPERVISOR INTERFACE)
     # ------------------------------------------------------------------
     def ask(self, user_prompt: str) -> dict:
-        if self._is_out_of_scope(user_prompt):
+        routing = self._classify_intent_semantic(user_prompt)
+        intent = routing.get("intent", "out_of_scope")
+        brand = routing.get("brand") if routing.get("brand") not in (None, "null", "ALL") else None
+        region = routing.get("region") if routing.get("region") not in (None, "null", "ALL") else None
+
+        if intent == "out_of_scope":
             return {
                 "summary": (
                     "I am **C_Supervisor_ClearFlow**, the ClearFlow Commercial & Hydration Supervisor. "
-                    "Ask me about **water brand revenue, marketing campaign ROI, bottle pack-size margins, or regional delivery SLAs**."
+                    "That question is outside our packaged drinking water dataset—ask me about **brand revenue, "
+                    "marketing campaign ROI, bottle pack-size margins, or regional delivery SLAs**."
                 ),
-                "agent": "C_Supervisor_ClearFlow (Domain Guardrail)",
-                "tier": "Tier 1 • Instant Guardrail (<0.1s)",
+                "agent": "C_Supervisor_ClearFlow (Semantic Domain Guardrail)",
+                "tier": "Tier 1 • Instant Guardrail (<0.5s)",
                 "records_evaluated": "0 records (Out-of-scope blocked)",
                 "sql_used": "N/A",
                 "rows": [],
             }
 
-        normalized, brand, region = self._normalize_prompt(user_prompt)
-        lower = normalized.lower()
-        domain_key = self._classify_domain(lower)
-
-        cache_key = hashlib.sha256(f"{lower}|{brand}|{region}".encode()).hexdigest()
+        lower = user_prompt.lower()
+        cache_key = hashlib.sha256(f"{intent}|{brand}|{region}|{lower}".encode()).hexdigest()
         if cache_key in self._cache:
             cached = dict(self._cache[cache_key])
             cached["tier"] = f"{cached['tier']} • Cached"
             return cached
 
-        if any(k in lower for k in ["best roi", "campaign roi", "audit", "hero"]) and domain_key == "campaign":
+        if intent == "campaign":
             res = self._run_campaign_roi_agent(brand)
-        elif any(k in lower for k in ["bottle size", "unit margin", "unit economics", "highest net margin", "profit per", "margin"]):
-            res = self._run_unit_economics_agent(brand)
-        elif any(k in lower for k in ["delayed", "delivery sla", "bottleneck", "slowest", "on-time", "sla"]):
+        elif intent == "logistics":
             res = self._run_logistics_sla_agent(region)
         elif any(k in lower for k in ["compare", "all brand", "leaderboard", "ranking", "top brand", "best brand"]):
             res = self._run_brand_leaderboard_agent()
+        elif any(k in lower for k in ["bottle size", "unit margin", "unit economics", "highest net margin", "profit per", "margin"]):
+            res = self._run_unit_economics_agent(brand)
         else:
-            res = self._run_genie_sub_agent(normalized, domain_key)
+            res = self._run_genie_sub_agent(user_prompt, intent)
 
         self._cache[cache_key] = res
         return res
