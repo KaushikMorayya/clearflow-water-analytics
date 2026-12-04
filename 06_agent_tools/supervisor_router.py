@@ -138,18 +138,18 @@ class ClearFlowSupervisor:
         return any(re.search(pat, lower) for pat in self.OUT_OF_SCOPE_PATTERNS)
 
     # ------------------------------------------------------------------
-    # BULLETPROOF DATABRICKS SQL EXECUTION HELPER (WITH POLLING)
+    # SAFE DATABRICKS SQL EXECUTION HELPER (WITH POLLING)
     # ------------------------------------------------------------------
     def _execute_sql(self, sql_query: str) -> list[dict]:
         url = f"{self.host}/api/2.0/sql/statements"
         payload = {
             "warehouse_id": self.warehouse_id,
             "statement": sql_query,
-            "wait_timeout": "30s",
+            "wait_timeout": "25s",
             "disposition": "INLINE",
             "format": "JSON_ARRAY",
         }
-        resp = requests.post(url, headers=self.headers, json=payload, timeout=45)
+        resp = requests.post(url, headers=self.headers, json=payload, timeout=35)
         resp.raise_for_status()
         data = resp.json()
 
@@ -159,7 +159,7 @@ class ClearFlowSupervisor:
         attempts = 0
         while state in ("PENDING", "RUNNING") and attempts < 15:
             time.sleep(1.5)
-            poll = requests.get(f"{url}/{statement_id}", headers=self.headers, timeout=30)
+            poll = requests.get(f"{url}/{statement_id}", headers=self.headers, timeout=25)
             poll.raise_for_status()
             data = poll.json()
             status = data.get("status") or {}
@@ -362,7 +362,6 @@ class ClearFlowSupervisor:
             cached["tier"] = f"{cached['tier']} • Cached"
             return cached
 
-        # Tier 2 Deterministic Fast-Paths
         if any(k in lower for k in ["best roi", "campaign roi", "audit", "hero"]) and domain_key == "campaign":
             res = self._run_campaign_roi_agent(brand)
         elif any(k in lower for k in ["bottle size", "unit margin", "unit economics", "highest net margin", "profit per", "margin"]):
@@ -372,7 +371,6 @@ class ClearFlowSupervisor:
         elif any(k in lower for k in ["compare", "all brand", "leaderboard", "ranking", "top brand", "best brand"]):
             res = self._run_brand_leaderboard_agent()
         else:
-            # Tier 3 Open-Ended Routing to the Exact Specialized Genie Sub-Agent
             res = self._run_genie_sub_agent(normalized, domain_key)
 
         self._cache[cache_key] = res
