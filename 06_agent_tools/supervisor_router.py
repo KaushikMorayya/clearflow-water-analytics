@@ -53,9 +53,6 @@ class ClearFlowSupervisor:
         }
         self._cache: dict[str, dict] = {}
 
-    # ------------------------------------------------------------------
-    # LLM HELPER (DATABRICKS FOUNDATION MODEL ENDPOINTS)
-    # ------------------------------------------------------------------
     def _call_llm(self, system_prompt: str, user_prompt: str, max_tokens: int = 450) -> str | None:
         for model_name in ["databricks-meta-llama-3-3-70b-instruct", "databricks-gpt-oss-120b"]:
             try:
@@ -75,13 +72,9 @@ class ClearFlowSupervisor:
                 continue
         return None
 
-    # ------------------------------------------------------------------
-    # MULTI-TURN CONTEXT FORMATTER
-    # ------------------------------------------------------------------
     def _format_history_context(self, chat_history: list[dict] | None) -> str:
         if not chat_history:
             return "None (First turn in session)."
-        # chat_history is passed oldest -> newest (last 3 turns)
         recent = chat_history[-3:]
         lines = []
         for idx, turn in enumerate(recent, 1):
@@ -90,9 +83,6 @@ class ClearFlowSupervisor:
             lines.append(f"Turn {idx} User: {q}\nTurn {idx} Assistant Summary: {ans}")
         return "\n".join(lines)
 
-    # ------------------------------------------------------------------
-    # STEP 1: CONTEXT-AWARE SEMANTIC SUPERVISOR ROUTER
-    # ------------------------------------------------------------------
     def _plan_routing(self, user_prompt: str, chat_history: list[dict] | None = None) -> dict:
         history_block = self._format_history_context(chat_history)
         system_prompt = (
@@ -140,7 +130,6 @@ class ClearFlowSupervisor:
                 except Exception:
                     pass
 
-        # Fuzzy offline fallback (checks current prompt + previous user turn for follow-ups)
         prev_q = chat_history[-1]["question"] if chat_history else ""
         merged_text = f"{prev_q} {user_prompt}".strip()
         tokens = re.findall(r"[a-z0-9+]+", merged_text.lower())
@@ -156,9 +145,6 @@ class ClearFlowSupervisor:
 
         return {"in_scope": False, "standalone_query": user_prompt, "tasks": []}
 
-    # ------------------------------------------------------------------
-    # SAFE DATABRICKS SQL EXECUTION HELPER
-    # ------------------------------------------------------------------
     def _execute_sql(self, sql_query: str) -> list[dict]:
         url = f"{self.host}/api/2.0/sql/statements"
         payload = {
@@ -193,9 +179,6 @@ class ClearFlowSupervisor:
         raw_rows = data.get("result", {}).get("data_array") or []
         return [dict(zip(cols, row)) for row in raw_rows]
 
-    # ------------------------------------------------------------------
-    # STEP 2: EXECUTE SPECIALIZED GENIE SUB-AGENT
-    # ------------------------------------------------------------------
     def _query_genie_sub_agent(self, agent_key: str, refined_query: str) -> dict:
         sub = self.SUB_AGENT_SPACES[agent_key]
         space_id = sub["space_id"]
@@ -249,9 +232,6 @@ class ClearFlowSupervisor:
             "rows": rows,
         }
 
-    # ------------------------------------------------------------------
-    # STEP 3: EXECUTIVE SYNTHESIZER
-    # ------------------------------------------------------------------
     def _synthesize_answer(self, resolved_prompt: str, sub_results: list[dict], briefing_mode: bool = False) -> str:
         evidence_blocks = []
         for res in sub_results:
@@ -288,9 +268,6 @@ class ClearFlowSupervisor:
         fallback_parts = [r["genie_text"] for r in sub_results if r["genie_text"]]
         return "\n\n".join(fallback_parts) if fallback_parts else "Verified data retrieved below."
 
-    # ------------------------------------------------------------------
-    # ONE-CLICK EXECUTIVE BRIEFING (ALL 3 SUB-AGENTS IN PARALLEL)
-    # ------------------------------------------------------------------
     def generate_executive_briefing(self) -> dict:
         cache_key = "executive_briefing_v1"
         if cache_key in self._cache:
@@ -329,9 +306,6 @@ class ClearFlowSupervisor:
         self._cache[cache_key] = result
         return result
 
-    # ------------------------------------------------------------------
-    # MASTER ENTRYPOINT (WITH MULTI-TURN FOLLOW-UP MEMORY)
-    # ------------------------------------------------------------------
     def ask(self, user_prompt: str, chat_history: list[dict] | None = None) -> dict:
         plan = self._plan_routing(user_prompt, chat_history=chat_history)
         resolved_query = plan.get("standalone_query") or user_prompt
