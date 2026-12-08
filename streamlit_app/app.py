@@ -1,6 +1,7 @@
 import os
 import sys
 import html
+import textwrap
 from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor
 from importlib.machinery import SourceFileLoader
@@ -24,14 +25,14 @@ ClearFlowSupervisor = supervisor_mod.ClearFlowSupervisor
 # 1. PAGE CONFIG & BLUE-GREEN PACKAGED WATER BRAND DESIGN SYSTEM
 # ------------------------------------------------------------------
 st.set_page_config(
-    page_title="CLEARFLOW | Pure Packaged Drinking Water & Hydration Portal",
+    page_title="AQUAPURE | Packaged Drinking Water & Hydration Portal",
     page_icon="💧",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
 
 st.markdown(
-    """
+    textwrap.dedent("""\
     <style>
     @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
@@ -40,13 +41,13 @@ st.markdown(
         scroll-behavior: smooth;
     }
 
-    /* Hide Default Streamlit Chrome for Authentic Corporate Website Look */
+    /* Hide Default Streamlit Top Chrome & Footer */
     #MainMenu, footer, header[data-testid="stHeader"] {
         visibility: hidden;
         height: 0;
     }
 
-    /* Fresh Aqua-Blue & Emerald-Mint Light Brand Canvas */
+    /* Fresh Aqua-Blue & Emerald-Green Brand Canvas */
     .stApp {
         background:
             radial-gradient(circle at 8% 4%, rgba(2, 132, 199, 0.08) 0%, transparent 34%),
@@ -61,7 +62,7 @@ st.markdown(
         max-width: 1280px;
     }
 
-    /* Sticky Glassmorphic Top Navbar */
+    /* Sticky Top Navigation Bar */
     .top-nav {
         position: sticky;
         top: 0.5rem;
@@ -71,7 +72,7 @@ st.markdown(
         align-items: center;
         padding: 14px 28px;
         margin-bottom: 16px;
-        background: rgba(255, 255, 255, 0.94);
+        background: rgba(255, 255, 255, 0.95);
         backdrop-filter: blur(16px);
         border: 1px solid rgba(2, 132, 199, 0.18);
         border-radius: 16px;
@@ -81,9 +82,9 @@ st.markdown(
         display: flex;
         align-items: center;
         gap: 10px;
-        font-size: 1.44rem;
+        font-size: 1.42rem;
         font-weight: 800;
-        letter-spacing: 0.06em;
+        letter-spacing: 0.05em;
         background: linear-gradient(90deg, #0369A1 0%, #0284C7 52%, #059669 100%);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
@@ -97,7 +98,6 @@ st.markdown(
         padding: 3px 10px;
         border-radius: 999px;
         -webkit-text-fill-color: #047857;
-        letter-spacing: 0.04em;
     }
     .nav-links {
         display: flex;
@@ -151,11 +151,11 @@ st.markdown(
         margin-bottom: 20px;
     }
 
-    /* 4 Flagship Brand Bottle Showcase Cards (Marketing Style) */
+    /* 4 Flagship Brand Cards with Real CDN Photography */
     .bottle-card {
         background: #FFFFFF;
         border: 1px solid #BAE6FD;
-        border-radius: 22px;
+        border-radius: 20px;
         overflow: hidden;
         box-shadow: 0 12px 28px rgba(3, 105, 161, 0.08);
         transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
@@ -165,16 +165,25 @@ st.markdown(
     }
     .bottle-card:hover {
         transform: translateY(-5px);
-        box-shadow: 0 18px 36px rgba(5, 150, 105, 0.14);
+        box-shadow: 0 18px 36px rgba(5, 150, 105, 0.15);
         border-color: #059669;
     }
-    .bottle-visual-stage {
-        height: 195px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
+    .bottle-img-wrap {
         position: relative;
-        padding: 16px;
+        width: 100%;
+        height: 205px;
+        overflow: hidden;
+        background: #E0F2FE;
+    }
+    .bottle-img-wrap img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+        transition: transform 0.4s ease;
+    }
+    .bottle-card:hover .bottle-img-wrap img {
+        transform: scale(1.05);
     }
     .bottle-badge {
         position: absolute;
@@ -183,21 +192,21 @@ st.markdown(
         font-size: 0.70rem;
         font-weight: 800;
         text-transform: uppercase;
-        letter-spacing: 0.06em;
-        padding: 4px 10px;
+        letter-spacing: 0.05em;
+        padding: 4px 11px;
         border-radius: 999px;
-        background: rgba(255, 255, 255, 0.92);
+        background: rgba(255, 255, 255, 0.95);
         color: #0369A1;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
     }
     .bottle-body {
-        padding: 20px 22px 22px 22px;
+        padding: 18px 20px 20px 20px;
         flex: 1;
         display: flex;
         flex-direction: column;
     }
     .bottle-tagline {
-        font-size: 0.78rem;
+        font-size: 0.75rem;
         font-weight: 800;
         color: #059669;
         text-transform: uppercase;
@@ -205,20 +214,20 @@ st.markdown(
         margin-bottom: 4px;
     }
     .bottle-title {
-        font-size: 1.24rem;
+        font-size: 1.18rem;
         font-weight: 800;
         color: #0C4A6E;
         margin-bottom: 8px;
     }
     .bottle-story {
-        font-size: 0.88rem;
+        font-size: 0.87rem;
         color: #475569;
-        line-height: 1.56;
+        line-height: 1.55;
         margin-bottom: 14px;
         flex: 1;
     }
     .bottle-packs {
-        font-size: 0.78rem;
+        font-size: 0.77rem;
         font-weight: 700;
         color: #0369A1;
         background: #F0F9FF;
@@ -227,7 +236,7 @@ st.markdown(
         border-radius: 10px;
     }
 
-    /* Bisleri-Inspired "Spreading the Promise of Goodness" Strip */
+    /* Spreading the Promise of Goodness Strip */
     .promise-card {
         background: #FFFFFF;
         border: 1px solid #BAE6FD;
@@ -251,7 +260,7 @@ st.markdown(
     .promise-lbl { font-size: 0.90rem; font-weight: 800; color: #0F172A; margin-top: 4px; }
     .promise-sub { font-size: 0.78rem; color: #64748B; margin-top: 2px; }
 
-    /* Greener Promise / Bottles for Change Banner */
+    /* Greener Promise Banner */
     .greener-banner {
         background: linear-gradient(125deg, #065F46 0%, #059669 52%, #0284C7 100%);
         border-radius: 22px;
@@ -261,7 +270,7 @@ st.markdown(
         box-shadow: 0 16px 34px rgba(5, 150, 105, 0.20);
     }
 
-    /* Ask ClearFlow AI Spotlight Section */
+    /* Ask AI Spotlight Section */
     .ai-spotlight {
         background: linear-gradient(135deg, #0369A1 0%, #0284C7 50%, #059669 100%);
         border-radius: 22px;
@@ -344,7 +353,7 @@ st.markdown(
         color: #E0F2FE;
     }
     </style>
-    """,
+    """),
     unsafe_allow_html=True,
 )
 
@@ -438,26 +447,20 @@ def build_client_html_report(question: str, res: dict, df: pd.DataFrame | None) 
                 width_pct = min(100.0, max(4.0, (abs(val) / max_abs) * 100.0))
                 bar_color = "#EF4444" if val < 0 else "#059669"
                 bars.append(
-                    f"""
-                    <div class="bar-row">
-                        <div class="bar-label">{lbl}</div>
-                        <div class="bar-track"><div class="bar-fill" style="width:{width_pct:.1f}%;background:{bar_color};"></div></div>
-                        <div class="bar-val">{val:,.2f}</div>
-                    </div>
-                    """
+                    f'<div class="bar-row"><div class="bar-label">{lbl}</div>'
+                    f'<div class="bar-track"><div class="bar-fill" style="width:{width_pct:.1f}%;background:{bar_color};"></div></div>'
+                    f'<div class="bar-val">{val:,.2f}</div></div>'
                 )
-            visual_bars_html = f"""
-            <div class="section">
-                <h2>3. Visual Comparison ({html.escape(val_col.replace('_', ' ').title())} by {html.escape(cat_col.replace('_', ' ').title())})</h2>
-                {''.join(bars)}
-            </div>
-            """
+            visual_bars_html = (
+                f'<div class="section"><h2>3. Visual Comparison ({html.escape(val_col.replace("_", " ").title())} '
+                f'by {html.escape(cat_col.replace("_", " ").title())})</h2>{"".join(bars)}</div>'
+            )
 
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>CLEARFLOW Hydration & Commercial Intelligence Report</title>
+<title>Packaged Drinking Water Commercial Intelligence Report</title>
 <style>
   body {{ font-family: 'Segoe UI', Arial, sans-serif; color: #0F172A; background: #F0F9FF; margin: 0; padding: 32px; }}
   .container {{ max-width: 960px; margin: 0 auto; background: #FFFFFF; border-radius: 14px; padding: 36px 42px; box-shadow: 0 8px 28px rgba(3,105,161,0.10); }}
@@ -488,39 +491,24 @@ def build_client_html_report(question: str, res: dict, df: pd.DataFrame | None) 
 <div class="container">
   <div class="header">
     <div>
-      <div class="brand">💧 CLEARFLOW HYDRATION ENTERPRISE</div>
+      <div class="brand">💧 AQUAPURE HYDRATION ENTERPRISE</div>
       <div style="font-size:13px;color:#059669;font-weight:600;margin-top:4px;">Quality You Can Trust in Every Drop • Client Analytical Report</div>
     </div>
     <div class="meta">Generated: {generated_at}<br>Print / Save as PDF: Ctrl + P</div>
   </div>
-
   <div class="q-box">
     <div class="q-title">Inquiry: {orig_q}</div>
     <div class="q-sub">Resolved Analytical Scope: {resolved_q}</div>
   </div>
-
-  <div class="section">
-    <h2>1. Executive Summary & Insights</h2>
-    {summary_html}
-  </div>
-
-  <div class="section">
-    <h2>2. Verified Data Breakdown</h2>
-    {table_html}
-  </div>
-
+  <div class="section"><h2>1. Executive Summary & Insights</h2>{summary_html}</div>
+  <div class="section"><h2>2. Verified Data Breakdown</h2>{table_html}</div>
   {visual_bars_html}
-
   <div class="section">
     <h2>4. Governance & Audit Lineage</h2>
-    <p><strong>Verified By:</strong> {agent} ({tier})<br>
-       <strong>Scope Evaluated:</strong> {scope}</p>
+    <p><strong>Verified By:</strong> {agent} ({tier})<br><strong>Scope Evaluated:</strong> {scope}</p>
     <pre>{sql_txt}</pre>
   </div>
-
-  <div class="footer">
-    CLEARFLOW Packaged Drinking Water Corp • BIS / ISI Certified • Multi-Agent Commercial Intelligence
-  </div>
+  <div class="footer">BIS / ISI Certified Packaged Drinking Water • Multi-Agent Commercial Intelligence</div>
 </div>
 </body>
 </html>"""
@@ -552,33 +540,31 @@ def load_portal_overview() -> dict:
     }
 
 
-with st.spinner("Loading ClearFlow Hydration Portal..."):
+with st.spinner("Loading Hydration Portal..."):
     portal = load_portal_overview()
 
 if "qa_pairs" not in st.session_state:
     st.session_state.qa_pairs = []
 
 # ------------------------------------------------------------------
-# 3. STICKY CORPORATE NAVIGATION BAR
+# 3. STICKY CORPORATE NAVIGATION BAR (ZERO INDENTATION)
 # ------------------------------------------------------------------
 st.markdown(
-    """
-    <div class="top-nav" id="home">
-        <div class="nav-brand">💧 CLEARFLOW <span class="nav-tag">Pure Hydration</span></div>
-        <div class="nav-links">
-            <a href="#home">Home</a>
-            <a href="#our-brands">Our Brands</a>
-            <a href="#promise">Our Promise</a>
-            <a href="#sustainability">Greener Promise</a>
-            <a href="#ask-ai" class="nav-cta">🤖 Ask ClearFlow AI</a>
-        </div>
-    </div>
-    """,
+    '<div class="top-nav" id="home">'
+    '<div class="nav-brand">💧 AQUAPURE <span class="nav-tag">Packaged Drinking Water</span></div>'
+    '<div class="nav-links">'
+    '<a href="#home">Home</a>'
+    '<a href="#our-brands">Our Brands</a>'
+    '<a href="#promise">Our Promise</a>'
+    '<a href="#sustainability">Greener Promise</a>'
+    '<a href="#ask-ai" class="nav-cta">🤖 Ask AI Assistant</a>'
+    '</div>'
+    '</div>',
     unsafe_allow_html=True,
 )
 
 # ------------------------------------------------------------------
-# 4. WORKING INTERACTIVE HERO CAROUSEL (FIXED BUTTON LAYERING + BOTTLE ART)
+# 4. HERO IMAGE CAROUSEL WITH REAL CDN PHOTOGRAPHY & WORKING ARROWS
 # ------------------------------------------------------------------
 carousel_html = f"""
 <!DOCTYPE html>
@@ -614,16 +600,38 @@ carousel_html = f"""
       visibility: visible;
       z-index: 2;
   }}
-  .slide-1 {{
-      background: linear-gradient(110deg, #0369A1 0%, #0284C7 48%, #059669 100%);
+  .slide-bg {{
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 0;
   }}
-  .slide-2 {{
-      background: linear-gradient(110deg, #065F46 0%, #059669 48%, #0284C7 100%);
+  .slide-overlay-1 {{
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(100deg, rgba(3, 105, 161, 0.92) 0%, rgba(2, 132, 199, 0.78) 52%, rgba(5, 150, 105, 0.55) 100%);
+      z-index: 1;
   }}
-  .slide-3 {{
-      background: linear-gradient(110deg, #0C4A6E 0%, #0369A1 50%, #10B981 100%);
+  .slide-overlay-2 {{
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(100deg, rgba(6, 95, 70, 0.92) 0%, rgba(5, 150, 105, 0.78) 52%, rgba(2, 132, 199, 0.58) 100%);
+      z-index: 1;
   }}
-  .content {{ max-width: 660px; color: #FFFFFF; z-index: 3; }}
+  .slide-overlay-3 {{
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(100deg, rgba(12, 74, 110, 0.94) 0%, rgba(3, 105, 161, 0.80) 54%, rgba(16, 185, 129, 0.60) 100%);
+      z-index: 1;
+  }}
+  .content {{
+      position: relative;
+      max-width: 670px;
+      color: #FFFFFF;
+      z-index: 3;
+  }}
   .pill {{
       display: inline-block;
       padding: 6px 16px;
@@ -659,10 +667,9 @@ carousel_html = f"""
       font-weight: 800;
       font-size: 14px;
       box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
-      cursor: pointer;
   }}
   .btn-secondary {{
-      background: rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.18);
       border: 1.5px solid #FFFFFF;
       color: #FFFFFF;
       text-decoration: none;
@@ -670,27 +677,29 @@ carousel_html = f"""
       border-radius: 999px;
       font-weight: 700;
       font-size: 14px;
-      cursor: pointer;
   }}
-  .hero-art {{
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 240px;
-      height: 300px;
-      background: rgba(255, 255, 255, 0.14);
-      border: 1px solid rgba(255, 255, 255, 0.30);
-      border-radius: 28px;
-      backdrop-filter: blur(8px);
-      box-shadow: 0 18px 36px rgba(0, 0, 0, 0.16);
+  .hero-photo-card {{
+      position: relative;
+      z-index: 3;
+      width: 280px;
+      height: 290px;
+      border-radius: 22px;
+      overflow: hidden;
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      box-shadow: 0 18px 36px rgba(0, 0, 0, 0.25);
   }}
-  /* Guaranteed Clickable Prev / Next Carousel Buttons */
+  .hero-photo-card img {{
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+  }}
   .nav-arrow {{
       position: absolute;
       top: 50%;
       transform: translateY(-50%);
       z-index: 20;
-      background: rgba(255, 255, 255, 0.92);
+      background: rgba(255, 255, 255, 0.94);
       border: none;
       color: #0369A1;
       width: 44px;
@@ -739,29 +748,26 @@ carousel_html = f"""
 <div class="carousel-wrap" id="heroCarousel">
   <!-- Slide 1 -->
   <div class="slide slide-1 active">
+    <img class="slide-bg" src="https://images.unsplash.com/photo-1548839140-29a749e1cf4d?auto=format&fit=crop&w=1600&q=80" alt="Pure Mineral Water">
+    <div class="slide-overlay-1"></div>
     <div class="content">
       <div class="pill">✓ 90 Quality Tests • 10-Stage Purification Process</div>
       <h1>Quality You Can Trust in Every Drop</h1>
       <p>From 200ml on-the-go packs to 20L home hydration jars—crafted with added essential minerals and double ozonisation for pure, refreshing taste across India.</p>
       <div class="btn-row">
         <a href="#our-brands" target="_top" class="btn-primary">Explore Our Brands</a>
-        <a href="#ask-ai" target="_top" class="btn-secondary">🤖 Ask ClearFlow AI</a>
+        <a href="#ask-ai" target="_top" class="btn-secondary">🤖 Ask AI Assistant</a>
       </div>
     </div>
-    <div class="hero-art">
-      <svg width="130" height="240" viewBox="0 0 130 240" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <rect x="47" y="8" width="36" height="16" rx="4" fill="#10B981"/>
-        <path d="M49 24H81L94 56V214C94 223 87 230 78 230H52C43 230 36 223 36 214V56L49 24Z" fill="rgba(255,255,255,0.92)"/>
-        <rect x="36" y="96" width="58" height="58" fill="#059669"/>
-        <text x="65" y="122" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="800" font-family="Arial">CLEARFLOW</text>
-        <text x="65" y="138" text-anchor="middle" fill="#D1FAE5" font-size="8.5" font-weight="700" font-family="Arial">MINERAL PURE</text>
-        <path d="M65 62C65 62 54 75 54 81C54 87 59 91 65 91C71 91 76 87 76 81C76 75 65 62 65 62Z" fill="#0284C7"/>
-      </svg>
+    <div class="hero-photo-card">
+      <img src="https://images.unsplash.com/photo-1602143407151-7111542de6e8?auto=format&fit=crop&w=800&q=80" alt="Packaged Water Bottle">
     </div>
   </div>
 
   <!-- Slide 2 -->
   <div class="slide slide-2">
+    <img class="slide-bg" src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1600&q=80" alt="Himalayan Natural Spring">
+    <div class="slide-overlay-2"></div>
     <div class="content">
       <div class="pill">🏔️ Naturally Alkaline Himalayan Spring Water</div>
       <h1>Finest Life, Taken to Another Altitude</h1>
@@ -771,36 +777,26 @@ carousel_html = f"""
         <a href="#sustainability" target="_top" class="btn-secondary">Bottles for Change ♻️</a>
       </div>
     </div>
-    <div class="hero-art">
-      <svg width="130" height="240" viewBox="0 0 130 240" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <rect x="49" y="10" width="32" height="16" rx="4" fill="#0369A1"/>
-        <path d="M51 26H79L92 64V212C92 222 84 230 74 230H56C46 230 38 222 38 212V64L51 26Z" fill="rgba(255,255,255,0.94)"/>
-        <rect x="38" y="100" width="54" height="56" fill="#0369A1"/>
-        <text x="65" y="125" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="800" font-family="Arial">VEDICA</text>
-        <text x="65" y="140" text-anchor="middle" fill="#BAE6FD" font-size="8" font-weight="700" font-family="Arial">HIMALAYAN pH 7.9</text>
-        <polygon points="65,64 51,88 79,88" fill="#10B981"/>
-      </svg>
+    <div class="hero-photo-card">
+      <img src="https://images.unsplash.com/photo-1523362628745-0c100150b504?auto=format&fit=crop&w=800&q=80" alt="Natural Spring Hydration">
     </div>
   </div>
 
   <!-- Slide 3 -->
   <div class="slide slide-3">
+    <img class="slide-bg" src="https://images.unsplash.com/photo-1559827260-dc66d52bef19?auto=format&fit=crop&w=1600&q=80" alt="Commercial Intelligence">
+    <div class="slide-overlay-3"></div>
     <div class="content">
       <div class="pill">🤖 Supervised Multi-Agent Commercial Assistant</div>
       <h1>Ask Anything About Brands, Sales & Delivery</h1>
-      <p>Use Ask ClearFlow AI below to compare water brands, check marketing campaign performance, inspect bottle margins, and download client reports in one click.</p>
+      <p>Use Ask AI below to compare water brands, check marketing campaign performance, inspect bottle margins, and download client reports in one click.</p>
       <div class="btn-row">
-        <a href="#ask-ai" target="_top" class="btn-primary">Launch Ask ClearFlow AI</a>
+        <a href="#ask-ai" target="_top" class="btn-primary">Launch Ask AI</a>
         <a href="#promise" target="_top" class="btn-secondary">National Reach</a>
       </div>
     </div>
-    <div class="hero-art">
-      <svg width="130" height="240" viewBox="0 0 130 240" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <circle cx="65" cy="115" r="48" fill="rgba(255,255,255,0.92)"/>
-        <path d="M65 82C65 82 46 105 46 118C46 128.5 54.5 137 65 137C75.5 137 84 128.5 84 118C84 105 65 82 65 82Z" fill="#0284C7"/>
-        <circle cx="73" cy="116" r="4" fill="#FFFFFF"/>
-        <text x="65" y="186" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="800" font-family="Arial">ASK AI COPILOT</text>
-      </svg>
+    <div class="hero-photo-card">
+      <img src="https://images.unsplash.com/photo-1560060141-7b9018741ced?auto=format&fit=crop&w=800&q=80" alt="Fresh Hydration Drop">
     </div>
   </div>
 
@@ -859,7 +855,7 @@ carousel_html = f"""
 components.html(carousel_html, height=425)
 
 # ------------------------------------------------------------------
-# 5. 4 FLAGSHIP BRAND BOTTLE CARDS (MARKETING COPY + BOTTLE VISUALS)
+# 5. 4 FLAGSHIP BRAND BOTTLE CARDS (REAL CDN IMAGES + MATCHING COPY)
 # ------------------------------------------------------------------
 st.markdown('<div class="section-eyebrow" id="our-brands">OUR BRANDS • YOUR TRUST</div>', unsafe_allow_html=True)
 st.markdown('<div class="section-hdr">A Bottle for Every Need & Every Occasion</div>', unsafe_allow_html=True)
@@ -871,90 +867,56 @@ st.markdown(
 four_brands = [
     {
         "badge": "India's #1 Trusted Water",
+        "img": "https://images.unsplash.com/photo-1602143407151-7111542de6e8?auto=format&fit=crop&w=800&q=80",
         "tagline": "Added Minerals • 90 Quality Tests",
         "name": "Bisleri Packaged Drinking Water",
-        "story": "India’s most trusted name in pure drinking water. Every bottle goes through a 10-stage purification process and double ozonisation with added minerals like Magnesium and Potassium for crisp, safe hydration anywhere.",
+        "story": "India’s most trusted name in pure drinking water. Every bottle undergoes a 10-stage purification process and double ozonisation with added Magnesium and Potassium for crisp, safe hydration anywhere.",
         "packs": "Available Packs: 200ml • 250ml • 500ml • 1L • 2L • 5L • 20L Jar",
-        "stage_bg": "linear-gradient(135deg, #E0F2FE 0%, #D1FAE5 100%)",
-        "cap_color": "#059669",
-        "label_color": "#059669",
-        "label_text": "BISLERI",
-        "sub_text": "MINERAL WATER",
-        "accent_color": "#0284C7",
     },
     {
         "badge": "Natural Himalayan Spring",
+        "img": "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80",
         "tagline": "Naturally Alkaline • pH 7.9",
         "name": "Vedica Himalayan Spring Water",
-        "story": "Born of a pristine spring gushing from the heart of the Himalayas. Naturally alkaline with essential mountain minerals that help restore balance, refresh the palate, and elevate fine dining and wellness.",
+        "story": "Born of a pristine spring gushing from the heart of the Himalayas. Naturally alkaline with essential mountain electrolytes that help restore balance, refresh the palate, and elevate fine dining.",
         "packs": "Available Packs: 500ml • 750ml Glass • 1L",
-        "stage_bg": "linear-gradient(135deg, #DBEAFE 0%, #CCFBF1 100%)",
-        "cap_color": "#0369A1",
-        "label_color": "#0369A1",
-        "label_text": "VEDICA",
-        "sub_text": "SPRING WATER",
-        "accent_color": "#0D9488",
     },
     {
         "badge": "Functional Wellness",
+        "img": "https://images.unsplash.com/photo-1548839140-29a749e1cf4d?auto=format&fit=crop&w=800&q=80",
         "tagline": "Goodness of Copper • Modern Purity",
         "name": "Tata Copper+ Water",
-        "story": "Inspired by the age-old Indian tradition of storing water in copper vessels. Fortified with active copper in every drop to support daily immunity and active lifestyles without metallic aftertaste.",
+        "story": "Inspired by the age-old Indian tradition of storing water in copper vessels. Fortified with active copper in every drop to support daily wellness and active lifestyles without metallic aftertaste.",
         "packs": "Available Packs: 250ml • 500ml • 1L",
-        "stage_bg": "linear-gradient(135deg, #E0F2FE 0%, #FEF3C7 100%)",
-        "cap_color": "#B45309",
-        "label_color": "#0C4A6E",
-        "label_text": "COPPER+",
-        "sub_text": "ACTIVE COPPER",
-        "accent_color": "#D97706",
     },
     {
         "badge": "Everyday Pure Refreshment",
+        "img": "https://images.unsplash.com/photo-1523362628745-0c100150b504?auto=format&fit=crop&w=800&q=80",
         "tagline": "Boond Boond Mein Vishwas",
         "name": "Kinley Packaged Drinking Water",
         "story": "Crafted for complete peace of mind on the move, at work, or at home. Multi-stage purification and tamper-evident sealing ensure clean, great-tasting water you can rely on every single day.",
         "packs": "Available Packs: 500ml • 1L • 2L • 5L",
-        "stage_bg": "linear-gradient(135deg, #CFFAFE 0%, #DCFCE7 100%)",
-        "cap_color": "#0284C7",
-        "label_color": "#0284C7",
-        "label_text": "KINLEY",
-        "sub_text": "PURE TRUST",
-        "accent_color": "#059669",
     },
 ]
 
 b_cols = st.columns(4)
 for idx, b in enumerate(four_brands):
-    bottle_svg = f"""
-    <svg width="92" height="162" viewBox="0 0 92 162" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect x="33" y="4" width="26" height="12" rx="3" fill="{b['cap_color']}"/>
-      <rect x="31" y="16" width="30" height="4" rx="2" fill="#94A3B8"/>
-      <path d="M34 20H58L68 44V146C68 153 62 158 55 158H37C30 158 24 153 24 146V44L34 20Z" fill="#FFFFFF" stroke="{b['accent_color']}" stroke-width="2.2"/>
-      <path d="M27 52H65" stroke="#BAE6FD" stroke-width="1.5"/>
-      <path d="M27 132H65" stroke="#BAE6FD" stroke-width="1.5"/>
-      <rect x="24" y="64" width="44" height="46" fill="{b['label_color']}"/>
-      <text x="46" y="85" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="800" font-family="Arial">{b['label_text']}</text>
-      <text x="46" y="98" text-anchor="middle" fill="#E0F2FE" font-size="6.2" font-weight="700" font-family="Arial">{b['sub_text']}</text>
-      <path d="M46 31C46 31 39 40 39 44.5C39 48.5 42 51.5 46 51.5C50 51.5 53 48.5 53 44.5C53 40 46 31 46 31Z" fill="{b['accent_color']}"/>
-    </svg>
-    """
-    b_cols[idx].markdown(
-        f"""
-        <div class="bottle-card">
-            <div class="bottle-visual-stage" style="background:{b['stage_bg']};">
-                <div class="bottle-badge">{b['badge']}</div>
-                {bottle_svg}
-            </div>
-            <div class="bottle-body">
-                <div class="bottle-tagline">{b['tagline']}</div>
-                <div class="bottle-title">{b['name']}</div>
-                <div class="bottle-story">{b['story']}</div>
-                <div class="bottle-packs">💧 {b['packs']}</div>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    # Flush-left HTML string (no leading 4-space indentation) so Streamlit never renders it as a code block
+    card_html = (
+        f'<div class="bottle-card">'
+        f'<div class="bottle-img-wrap">'
+        f'<div class="bottle-badge">{b["badge"]}</div>'
+        f'<img src="{b["img"]}" alt="{b["name"]}">'
+        f'</div>'
+        f'<div class="bottle-body">'
+        f'<div class="bottle-tagline">{b["tagline"]}</div>'
+        f'<div class="bottle-title">{b["name"]}</div>'
+        f'<div class="bottle-story">{b["story"]}</div>'
+        f'<div class="bottle-packs">💧 {b["packs"]}</div>'
+        f'</div>'
+        f'</div>'
     )
+    b_cols[idx].markdown(card_html, unsafe_allow_html=True)
 
 # ------------------------------------------------------------------
 # 6. BISLERI-INSPIRED "SPREADING THE PROMISE OF GOODNESS" & GREENER PROMISE
@@ -990,47 +952,35 @@ with p_col4:
     )
 
 st.markdown(
-    """
-    <div class="greener-banner" id="sustainability">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:20px;">
-            <div style="max-width:780px;">
-                <div style="font-size:0.78rem;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#A7F3D0;margin-bottom:6px;">
-                    ♻️ GREENER PROMISE • BOTTLES FOR CHANGE
-                </div>
-                <div style="font-size:1.45rem;font-weight:800;margin-bottom:8px;">
-                    Purity That Goes Beyond the Bottle
-                </div>
-                <div style="font-size:0.94rem;color:#ECFDF5;line-height:1.6;">
-                    Every ClearFlow bottle is made with 100% food-grade recyclable PET. Through our <strong>Bottles for Change</strong> initiative, we partner with housing societies, schools, and corporates to collect, segregate, and recycle used plastic into everyday utility products.
-                </div>
-            </div>
-            <div style="background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.35);border-radius:16px;padding:16px 22px;text-align:center;">
-                <div style="font-size:1.65rem;font-weight:800;">100%</div>
-                <div style="font-size:0.82rem;font-weight:700;color:#D1FAE5;">Recyclable BPA-Free PET</div>
-            </div>
-        </div>
-    </div>
-    """,
+    '<div class="greener-banner" id="sustainability">'
+    '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:20px;">'
+    '<div style="max-width:780px;">'
+    '<div style="font-size:0.78rem;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#A7F3D0;margin-bottom:6px;">'
+    '♻️ GREENER PROMISE • BOTTLES FOR CHANGE</div>'
+    '<div style="font-size:1.45rem;font-weight:800;margin-bottom:8px;">Purity That Goes Beyond the Bottle</div>'
+    '<div style="font-size:0.94rem;color:#ECFDF5;line-height:1.6;">'
+    'Every bottle is crafted with 100% food-grade recyclable PET. Through our <strong>Bottles for Change</strong> initiative, we partner with housing societies, schools, and corporates to collect, segregate, and recycle used plastic into everyday utility products.'
+    '</div></div>'
+    '<div style="background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.35);border-radius:16px;padding:16px 22px;text-align:center;">'
+    '<div style="font-size:1.65rem;font-weight:800;">100%</div>'
+    '<div style="font-size:0.82rem;font-weight:700;color:#D1FAE5;">Recyclable BPA-Free PET</div>'
+    '</div></div></div>',
     unsafe_allow_html=True,
 )
 
 # ------------------------------------------------------------------
-# 7. CENTERPIECE FEATURE: ASK CLEARFLOW AI (SUPERVISED AGENT)
+# 7. CENTERPIECE FEATURE: ASK AI ASSISTANT (SUPERVISED MULTI-AGENT)
 # ------------------------------------------------------------------
 st.markdown('<div class="section-eyebrow" id="ask-ai">SUPERVISED AI COPILOT</div>', unsafe_allow_html=True)
-st.markdown('<div class="section-hdr">🤖 Ask ClearFlow AI — Commercial & Hydration Assistant</div>', unsafe_allow_html=True)
+st.markdown('<div class="section-hdr">🤖 Ask AI — Commercial & Hydration Assistant</div>', unsafe_allow_html=True)
 
 st.markdown(
-    """
-    <div class="ai-spotlight">
-        <div style="font-size:1.15rem;font-weight:800;margin-bottom:6px;">
-            Ask Plain-English Questions About Brands, Campaign ROI, Pack Margins & Delivery SLAs
-        </div>
-        <div style="font-size:0.90rem;color:#E0F2FE;line-height:1.5;">
-            Powered by <strong>C_Supervisor_ClearFlow</strong>—automatically routing your question to specialist sub-agents with multi-turn follow-up memory and downloadable client reports.
-        </div>
-    </div>
-    """,
+    '<div class="ai-spotlight">'
+    '<div style="font-size:1.15rem;font-weight:800;margin-bottom:6px;">'
+    'Ask Plain-English Questions About Brands, Campaign ROI, Pack Margins & Delivery SLAs</div>'
+    '<div style="font-size:0.90rem;color:#E0F2FE;line-height:1.5;">'
+    'Powered by <strong>C_Supervisor_ClearFlow</strong>—automatically routing your question to specialist sub-agents with multi-turn follow-up memory and downloadable client reports.'
+    '</div></div>',
     unsafe_allow_html=True,
 )
 
@@ -1052,7 +1002,7 @@ if p6.button("🗑️", use_container_width=True, help="Clear conversation & res
 with st.form(key="ask_clearflow_form", clear_on_submit=True):
     in_col, btn_col = st.columns([6, 1.1])
     typed_prompt = in_col.text_input(
-        "Ask ClearFlow AI",
+        "Ask AI",
         placeholder="Ask any question or follow-up (e.g., 'Compare all brands' then 'Now break that down by bottle size')...",
         label_visibility="collapsed",
     )
@@ -1061,7 +1011,7 @@ with st.form(key="ask_clearflow_form", clear_on_submit=True):
 final_prompt = clicked_prompt or (typed_prompt.strip() if submitted and typed_prompt.strip() else None)
 
 if run_briefing:
-    with st.spinner("C_Supervisor_ClearFlow is consulting all 3 specialist sub-agents in parallel..."):
+    with st.spinner("Consulting all 3 specialist sub-agents in parallel..."):
         try:
             supervisor = get_supervisor()
             briefing_res = supervisor.generate_executive_briefing()
@@ -1093,7 +1043,7 @@ if final_prompt:
         }
         for item in reversed(st.session_state.qa_pairs[:3])
     ]
-    with st.spinner("C_Supervisor_ClearFlow is resolving context & routing to the specialist sub-agent..."):
+    with st.spinner("Resolving context & routing to the specialist sub-agent..."):
         try:
             supervisor = get_supervisor()
             response = supervisor.ask(final_prompt, chat_history=history_for_memory)
@@ -1133,13 +1083,11 @@ for idx, item in enumerate(st.session_state.qa_pairs):
     )
 
     st.markdown(
-        f"""
-        <div class="qa-card">
-            <div class="qa-question">💬 {item['question']} <span style="float:right;font-size:0.78rem;color:#64748B;">{item['timestamp']}{latest_tag}</span></div>
-            <div class="agent-badge">Routed Specialist: {res.get('agent')} • {res.get('tier')}</div>
-            {memory_html}
-        </div>
-        """,
+        f'<div class="qa-card">'
+        f'<div class="qa-question">💬 {item["question"]} <span style="float:right;font-size:0.78rem;color:#64748B;">{item["timestamp"]}{latest_tag}</span></div>'
+        f'<div class="agent-badge">Routed Specialist: {res.get("agent")} • {res.get("tier")}</div>'
+        f'{memory_html}'
+        f'</div>',
         unsafe_allow_html=True,
     )
     st.markdown(res.get("summary", ""))
@@ -1182,7 +1130,7 @@ for idx, item in enumerate(st.session_state.qa_pairs):
         st.download_button(
             label="📥 Download Client Report (.html / PDF)",
             data=report_html,
-            file_name=f"clearflow_client_report_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{idx}.html",
+            file_name=f"hydration_client_report_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{idx}.html",
             mime="text/html",
             use_container_width=True,
             key=f"dl_client_report_{idx}",
@@ -1200,17 +1148,12 @@ for idx, item in enumerate(st.session_state.qa_pairs):
 # 8. CORPORATE ENTERPRISE FOOTER
 # ------------------------------------------------------------------
 st.markdown(
-    """
-    <div class="corp-footer">
-        <div>
-            <strong style="color:#FFFFFF;font-size:1.02rem;">💧 CLEARFLOW HYDRATION ENTERPRISE</strong><br>
-            <span>BIS / ISI Certified Packaged Drinking Water • Quality You Can Trust in Every Drop</span>
-        </div>
-        <div style="text-align:right;">
-            <span>Customer Care: 1800-121-1007 • Powered by <strong>C_Supervisor_ClearFlow</strong></span><br>
-            <span style="font-size:0.78rem;color:#A7F3D0;">© 2026 ClearFlow Hydration Corp. All Rights Reserved.</span>
-        </div>
-    </div>
-    """,
+    '<div class="corp-footer">'
+    '<div><strong style="color:#FFFFFF;font-size:1.02rem;">💧 AQUAPURE HYDRATION ENTERPRISE</strong><br>'
+    '<span>BIS / ISI Certified Packaged Drinking Water • Quality You Can Trust in Every Drop</span></div>'
+    '<div style="text-align:right;">'
+    '<span>Customer Care: 1800-121-1007 • Powered by Multi-Agent Commercial Intelligence</span><br>'
+    '<span style="font-size:0.78rem;color:#A7F3D0;">© 2026 AquaPure Hydration Corp. All Rights Reserved.</span>'
+    '</div></div>',
     unsafe_allow_html=True,
 )
